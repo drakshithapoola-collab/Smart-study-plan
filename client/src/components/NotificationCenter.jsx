@@ -23,6 +23,7 @@ export default function NotificationCenter() {
   const [permission, setPermission] = useState(() =>
     'Notification' in window ? Notification.permission : 'unsupported'
   );
+  const [permissionMessage, setPermissionMessage] = useState('');
 
   useEffect(() => {
     let active = true;
@@ -38,7 +39,6 @@ export default function NotificationCenter() {
 
         const addNotification = (session, type, message) => {
           const key = `${session._id}-${type}-${session.studyDate}-${session.reminderTime}`;
-
           if (seen.includes(key)) return;
 
           seen.push(key);
@@ -58,31 +58,23 @@ export default function NotificationCenter() {
             return updated;
           });
 
-          if (
-            'Notification' in window &&
-            Notification.permission === 'granted'
-          ) {
+          if ('Notification' in window && Notification.permission === 'granted') {
             try {
               new Notification(`Smart Study Planner: ${type}`, {
                 body: `${item.topic} - ${message}`,
                 tag: key,
               });
-            } catch {
-              // In-app notification remains available.
+            } catch (error) {
+              console.error('Browser notification failed:', error);
             }
           }
         };
 
         for (const session of sessions) {
           nextSnapshot[session._id] = session.status;
-
           const previousStatus = previous?.[session._id];
 
-          if (
-            previous &&
-            previousStatus === 'Pending' &&
-            session.status === 'Completed'
-          ) {
+          if (previous && previousStatus === 'Pending' && session.status === 'Completed') {
             addNotification(
               session,
               'Completed',
@@ -99,10 +91,7 @@ export default function NotificationCenter() {
             const start = new Date(
               `${session.studyDate.slice(0, 10)}T${session.reminderTime}:00`
             );
-
-            const minutesLeft = Math.ceil(
-              (start.getTime() - Date.now()) / 60000
-            );
+            const minutesLeft = Math.ceil((start.getTime() - Date.now()) / 60000);
 
             if (minutesLeft > 0 && minutesLeft <= 10) {
               addNotification(
@@ -112,11 +101,7 @@ export default function NotificationCenter() {
               );
             }
           } else if (status === 'Due Now') {
-            addNotification(
-              session,
-              'Due Now',
-              'Your study session is starting now.'
-            );
+            addNotification(session, 'Due Now', 'Your study session is starting now.');
           } else if (status === 'Overdue') {
             addNotification(
               session,
@@ -128,22 +113,14 @@ export default function NotificationCenter() {
 
         if (!active) return;
 
-        localStorage.setItem(
-          SNAPSHOT_KEY,
-          JSON.stringify(nextSnapshot)
-        );
-
-        localStorage.setItem(
-          SEEN_KEY,
-          JSON.stringify(seen.slice(-500))
-        );
+        localStorage.setItem(SNAPSHOT_KEY, JSON.stringify(nextSnapshot));
+        localStorage.setItem(SEEN_KEY, JSON.stringify(seen.slice(-500)));
       } catch (error) {
         console.error('Notification check failed:', error);
       }
     };
 
     checkSessions();
-
     const timer = setInterval(checkSessions, 15000);
 
     return () => {
@@ -152,26 +129,44 @@ export default function NotificationCenter() {
     };
   }, []);
 
-  const unreadCount = notifications.filter(
-    (item) => !item.read
-  ).length;
+  const unreadCount = notifications.filter((item) => !item.read).length;
 
   const enableNotifications = async () => {
+    setPermissionMessage('');
+
     if (!('Notification' in window)) {
       setPermission('unsupported');
+      setPermissionMessage('Your browser does not support notifications.');
       return;
     }
 
-    const result = await Notification.requestPermission();
-    setPermission(result);
+    if (!window.isSecureContext) {
+      setPermissionMessage('Notifications require HTTPS or localhost.');
+      return;
+    }
+
+    try {
+      const result = await Notification.requestPermission();
+      setPermission(result);
+
+      if (result === 'granted') {
+        setPermissionMessage('Browser notifications enabled successfully!');
+        new Notification('Smart Study Planner', {
+          body: 'Browser notifications are now enabled.',
+        });
+      } else if (result === 'denied') {
+        setPermissionMessage('Permission denied. Allow notifications in browser site settings.');
+      } else {
+        setPermissionMessage('Permission was not granted. Please try again.');
+      }
+    } catch (error) {
+      console.error('Permission request failed:', error);
+      setPermissionMessage('Could not enable notifications. Check your browser settings.');
+    }
   };
 
   const markAllRead = () => {
-    const updated = notifications.map((item) => ({
-      ...item,
-      read: true,
-    }));
-
+    const updated = notifications.map((item) => ({ ...item, read: true }));
     setNotifications(updated);
     localStorage.setItem(NOTIFICATIONS_KEY, JSON.stringify(updated));
   };
@@ -184,6 +179,7 @@ export default function NotificationCenter() {
   return (
     <div className="notification-wrapper">
       <button
+        type="button"
         className="notification-bell"
         onClick={() => setOpen((value) => !value)}
         aria-label={`Notifications, ${unreadCount} unread`}
@@ -204,8 +200,8 @@ export default function NotificationCenter() {
               <h3>Notifications</h3>
               <small>{unreadCount} unread</small>
             </div>
-
             <button
+              type="button"
               className="notification-close"
               onClick={() => setOpen(false)}
               aria-label="Close notifications"
@@ -216,6 +212,7 @@ export default function NotificationCenter() {
 
           {permission === 'default' && (
             <button
+              type="button"
               className="notification-enable"
               onClick={enableNotifications}
             >
@@ -223,22 +220,29 @@ export default function NotificationCenter() {
             </button>
           )}
 
+          {permission === 'granted' && (
+            <p className="notification-note">Browser notifications are enabled.</p>
+          )}
+
           {permission === 'denied' && (
             <p className="notification-note">
-              Browser notifications are blocked. You can still use this panel.
-              Change permission in your browser settings to enable them.
+              Notifications are blocked. Allow them in your browser site settings.
             </p>
           )}
 
           {permission === 'unsupported' && (
             <p className="notification-note">
-              Browser notifications are not supported in this browser.
+              Browser notifications are not supported.
             </p>
           )}
 
+          {permissionMessage && (
+            <p className="notification-note">{permissionMessage}</p>
+          )}
+
           <div className="notification-actions">
-            <button onClick={markAllRead}>Mark all read</button>
-            <button onClick={clearNotifications}>Clear all</button>
+            <button type="button" onClick={markAllRead}>Mark all read</button>
+            <button type="button" onClick={clearNotifications}>Clear all</button>
           </div>
 
           <div className="notification-list">
