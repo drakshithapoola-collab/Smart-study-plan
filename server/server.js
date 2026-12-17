@@ -13,13 +13,19 @@ if (!process.env.MONGODB_URI || !process.env.JWT_SECRET) {
 
 const app = express();
 
+const allowedOrigins = [
+  'http://localhost:5173',
+  'http://localhost:5178',
+  'https://meek-mochi-04fba4.netlify.app',
+];
+
 app.use(
   cors({
-    origin: (process.env.CLIENT_URL || 'http://localhost:5173').replace(/\/$/, ''),
+    origin: allowedOrigins,
+    credentials: true,
   })
 );
 
-// Allow compressed profile photo uploads
 app.use(express.json({ limit: '2mb' }));
 
 app.get('/', (req, res) =>
