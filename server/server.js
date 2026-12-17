@@ -17,6 +17,7 @@ const allowedOrigins = [
   'http://localhost:5173',
   'http://localhost:5178',
   'https://meek-mochi-04fba4.netlify.app',
+  'https://smart-study-plan-1.netlify.app',
 ];
 
 app.use(
