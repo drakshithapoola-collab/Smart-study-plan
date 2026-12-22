@@ -487,3 +487,38 @@ input, select { font: inherit; padding: .55rem .7rem; border: 1px solid #c5d0e8;
   }
 }
 
+
+/* Server wake-up loading message */
+
+.server-loading {
+  background: #eff6ff;
+  border: 1px solid #bfdbfe;
+  border-radius: 10px;
+  padding: 14px;
+  margin: 12px 0;
+  color: #1d4ed8;
+  animation: fadeIn 0.4s ease-in;
+}
+
+.server-loading p {
+  font-weight: 600;
+  margin-bottom: 6px;
+  color: #1d4ed8;
+}
+
+.server-loading small {
+  display: block;
+  color: #475569;
+  line-height: 1.5;
+}
+
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(5px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
